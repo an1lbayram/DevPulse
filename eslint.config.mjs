@@ -38,6 +38,8 @@ export default [
         location: 'readonly',
         self: 'readonly',
         caches: 'readonly',
+        console: 'readonly',
+        URL: 'readonly',
         fetch: 'readonly',
         // Node / Electron main & preload
         process: 'readonly',

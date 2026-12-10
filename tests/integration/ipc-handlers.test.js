@@ -16,12 +16,22 @@ const checkToolStatusMock = vi.hoisted(() => vi.fn());
 const updateToolMock = vi.hoisted(() => vi.fn());
 const getAllLatestVersionsMock = vi.hoisted(() => vi.fn());
 
+// main.js only answers IPC coming from its own window's main frame; build such an event.
+const trustedEvent = () => {
+  const win = browserWindowInstances[browserWindowInstances.length - 1];
+  return { sender: win.webContents, senderFrame: win.webContents.mainFrame };
+};
+
 vi.mock('electron', () => {
   class BrowserWindow {
     constructor() {
       this.webContents = {
         send: vi.fn((channel, payload) => sentEvents.push({ channel, payload })),
-        openDevTools: vi.fn()
+        openDevTools: vi.fn(),
+        setWindowOpenHandler: vi.fn(),
+        on: vi.fn(),
+        getURL: vi.fn(() => 'http://localhost:5173/'),
+        mainFrame: { url: 'http://localhost:5173/' }
       };
       this.loadURL = vi.fn();
       this.loadFile = vi.fn();
@@ -117,7 +127,7 @@ describe('Integration: scan-system flow (detector + versionChecker + TOOLS -> re
   it('merges installed status, latest versions, and update metadata for every configured tool', async () => {
     sentEvents.length = 0;
     const handler = ipcHandlers.get(CHANNELS.SCAN_SYSTEM);
-    const result = await handler({});
+    const result = await handler(trustedEvent());
 
     expect(result.success).toBe(true);
     expect(Object.keys(result.data)).toEqual(TOOLS.map(t => t.id));
@@ -140,7 +150,7 @@ describe('Integration: scan-system flow (detector + versionChecker + TOOLS -> re
   it('streams progress messages to the renderer while scanning', async () => {
     sentEvents.length = 0;
     const handler = ipcHandlers.get(CHANNELS.SCAN_SYSTEM);
-    await handler({});
+    await handler(trustedEvent());
 
     const progressChannels = sentEvents.map(e => e.channel);
     expect(progressChannels).toContain(CHANNELS.SCAN_PROGRESS);
@@ -150,7 +160,7 @@ describe('Integration: scan-system flow (detector + versionChecker + TOOLS -> re
   it('reports failure without throwing when a core module rejects', async () => {
     checkToolStatusMock.mockRejectedValueOnce(new Error('exec timed out'));
     const handler = ipcHandlers.get(CHANNELS.SCAN_SYSTEM);
-    const result = await handler({});
+    const result = await handler(trustedEvent());
 
     expect(result.success).toBe(false);
     expect(result.error).toContain('exec timed out');
@@ -161,7 +171,7 @@ describe('Integration: update-tool flow', () => {
   it('delegates to updater.updateTool and reports success', async () => {
     updateToolMock.mockResolvedValueOnce({ success: true });
     const handler = ipcHandlers.get(CHANNELS.UPDATE_TOOL);
-    const result = await handler({}, 'npm');
+    const result = await handler(trustedEvent(), 'npm');
 
     expect(result).toEqual({ success: true });
     expect(updateToolMock).toHaveBeenCalledWith('npm', expect.any(Function));
@@ -170,7 +180,7 @@ describe('Integration: update-tool flow', () => {
   it('surfaces updater errors as a structured failure response', async () => {
     updateToolMock.mockRejectedValueOnce(new Error('winget exited with code 1'));
     const handler = ipcHandlers.get(CHANNELS.UPDATE_TOOL);
-    const result = await handler({}, 'python');
+    const result = await handler(trustedEvent(), 'python');
 
     expect(result).toEqual({ success: false, error: 'winget exited with code 1' });
   });
@@ -179,14 +189,14 @@ describe('Integration: update-tool flow', () => {
 describe('Integration: get-tool-status flow', () => {
   it('returns an error for a tool id that does not exist in TOOLS', async () => {
     const handler = ipcHandlers.get(CHANNELS.GET_TOOL_STATUS);
-    const result = await handler({}, 'not-a-real-tool');
+    const result = await handler(trustedEvent(), 'not-a-real-tool');
     expect(result).toEqual({ success: false, error: 'Tool not found' });
   });
 
   it('returns live status for a known tool id', async () => {
     checkToolStatusMock.mockResolvedValueOnce({ installed: true, version: '20.0.0' });
     const handler = ipcHandlers.get(CHANNELS.GET_TOOL_STATUS);
-    const result = await handler({}, 'nodejs');
+    const result = await handler(trustedEvent(), 'nodejs');
     expect(result).toEqual({ success: true, data: { installed: true, version: '20.0.0' } });
   });
 });
@@ -196,10 +206,10 @@ describe('Integration: settings persistence (electron-store)', () => {
     const save = ipcHandlers.get(CHANNELS.SAVE_SETTINGS);
     const get = ipcHandlers.get(CHANNELS.GET_SETTINGS);
 
-    const saveResult = await save({}, { theme: 'dark' });
+    const saveResult = await save(trustedEvent(), { theme: 'dark' });
     expect(saveResult).toEqual({ success: true });
 
-    const getResult = await get({});
+    const getResult = await get(trustedEvent());
     expect(getResult).toEqual({ success: true, data: { theme: 'dark' } });
   });
 });
@@ -213,7 +223,7 @@ describe('Integration: update-all flow', () => {
     });
 
     const handler = ipcHandlers.get(CHANNELS.UPDATE_ALL);
-    const result = await handler({});
+    const result = await handler(trustedEvent());
 
     expect(result.success).toBe(true);
     const updatableIds = TOOLS.filter(t => t.update).map(t => t.id);

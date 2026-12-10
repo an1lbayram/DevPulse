@@ -12,7 +12,7 @@ vi.mock('electron', () => {
   class BrowserWindow {
     constructor(options) {
       constructorArgs.push(options);
-      this.webContents = { send: vi.fn(), openDevTools: vi.fn() };
+      this.webContents = { send: vi.fn(), openDevTools: vi.fn(), setWindowOpenHandler: vi.fn(), on: vi.fn(), getURL: vi.fn(() => '') };
       this.loadURL = vi.fn();
       this.loadFile = vi.fn();
       this.isDestroyed = () => false;

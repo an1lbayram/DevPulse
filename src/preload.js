@@ -32,11 +32,12 @@ contextBridge.exposeInMainWorld('devpulse', {
   // Open external links in default browser
   openExternal: async (url) => {
     let parsed;
-    try { parsed = new URL(url); } catch { throw new Error('Invalid URL'); }
+    if (typeof url !== 'string') throw new Error('Invalid URL');
+    try { parsed = new URL(url.trim()); } catch { throw new Error('Invalid URL'); }
     if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) {
       throw new Error('Invalid URL');
     }
-    return shell.openExternal(parsed.href);
+    return shell.openExternal(url.trim());
   },
   
   // Copy text to clipboard

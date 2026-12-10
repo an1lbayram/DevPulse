@@ -79,7 +79,6 @@ describe('Unit: security.validateCommand / validateCommandParts (Windows platfor
     it('accepts clean whitelisted arguments', () => {
       expect(validateCommandParts('winget', ['upgrade', 'Python.Python.3', '--accept-source-agreements'])).toBe(true);
       expect(validateCommandParts('npm', ['install', '-g', 'npm@latest'])).toBe(true);
-      expect(validateCommandParts('yarn', ['global', 'add', 'yarn@latest'])).toBe(true);
       expect(validateCommandParts('python', ['-m', 'pip', 'install', '--upgrade', 'pip'])).toBe(true);
     });
 

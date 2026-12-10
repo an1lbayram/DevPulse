@@ -32,7 +32,7 @@ const createWindow = () => {
   });
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event, url) => {
-    const devUrl = process.env.NODE_ENV === 'development' ? MAIN_WINDOW_VITE_DEV_SERVER_URL : null;
+    const devUrl = MAIN_WINDOW_VITE_DEV_SERVER_URL || null;
     if (url !== mainWindow.webContents.getURL() && (!devUrl || !url.startsWith(devUrl))) event.preventDefault();
   });
 
@@ -74,7 +74,7 @@ function registerIpcHandlers() {
     if (!frameUrl) return false;
     try {
       const parsed = new URL(frameUrl);
-      return parsed.href === mainWindow.webContents.getURL() && (parsed.protocol === 'file:' || (process.env.NODE_ENV === 'development' && parsed.origin === new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL).origin));
+      return parsed.href === mainWindow.webContents.getURL() && (parsed.protocol === 'file:' || (Boolean(MAIN_WINDOW_VITE_DEV_SERVER_URL) && parsed.origin === new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL).origin));
     } catch {
       return false;
     }
