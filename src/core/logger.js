@@ -14,13 +14,25 @@ const getLogDir = () => {
   return path.join(process.cwd(), '.logs');
 };
 
-const logDir = getLogDir();
-if (!fs.existsSync(logDir)) {
-  fs.mkdirSync(logDir, { recursive: true });
+let logDir = getLogDir();
+try {
+  if (!fs.existsSync(logDir)) {
+    fs.mkdirSync(logDir, { recursive: true });
+  }
+} catch (error) {
+  console.error(`Could not create log directory "${logDir}": ${error.message}. Falling back to console-only logging.`);
+  logDir = null;
 }
 
+const fileTransports = logDir
+  ? [
+      new winston.transports.File({ filename: path.join(logDir, 'error.log'), level: 'error' }),
+      new winston.transports.File({ filename: path.join(logDir, 'scan.log'), level: 'info' })
+    ]
+  : [];
+
 const logger = winston.createLogger({
-  level: 'info',
+  level: process.env.LOG_LEVEL || 'info',
   format: winston.format.combine(
     winston.format.timestamp(),
     winston.format.printf(({ timestamp, level, message }) => {
@@ -28,10 +40,16 @@ const logger = winston.createLogger({
     })
   ),
   transports: [
-    new winston.transports.File({ filename: path.join(logDir, 'error.log'), level: 'error' }),
-    new winston.transports.File({ filename: path.join(logDir, 'scan.log'), level: 'info' }),
+    ...fileTransports,
     new winston.transports.Console()
-  ]
+  ],
+  exitOnError: false
 });
+
+for (const transport of fileTransports) {
+  transport.on('error', (error) => {
+    console.error(`Logger file transport error: ${error.message}`);
+  });
+}
 
 export default logger;

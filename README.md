@@ -35,6 +35,37 @@ Built with **Electron**, **React**, and **Vite**, DevPulse features a beautiful 
 
 ---
 
+## 🇹🇷 Kolay Kurulum
+
+### Ön koşullar
+
+- Windows 10 veya Windows 11
+- Node.js v18.0.0 veya üzeri (npm, Node.js ile birlikte gelir)
+- Git
+
+### Uygulamayı çalıştırma
+
+PowerShell veya Komut İstemi'nde aşağıdaki komutları sırayla çalıştırın:
+
+```bash
+git clone https://github.com/an1lbayram/DevPulse.git
+cd DevPulse
+npm install
+npm start
+```
+
+### Uygulamayı derleme
+
+Windows kurulum paketi veya dağıtım çıktıları oluşturmak için proje klasöründe çalıştırın:
+
+```bash
+npm run make
+```
+
+Çıktılar `out/` klasörüne kaydedilir.
+
+---
+
 ## 🚀 Installation & Getting Started
 
 ### ⚡ One-Liner Quick Start

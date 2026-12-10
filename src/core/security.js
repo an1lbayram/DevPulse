@@ -1,91 +1,41 @@
-import { exec } from 'child_process';
+import { execFile } from 'child_process';
 import os from 'os';
 import logger from './logger.js';
+import { TOOLS } from '../config/tools.js';
 
-const ALLOWED_COMMANDS = new Map([
-  ['winget', [['upgrade'], ['install']]],
-  ['npm', [['install']]],
-  ['yarn', [['global', 'add']]],
-  ['python', [['-m', 'pip', 'install']]],
-  ['choco', [['upgrade'], ['install']]]
-]);
+// Derived directly from TOOLS[].update so this allowlist can never drift out of
+// sync with the commands config/tools.js actually declares as auto-updatable.
+const ALLOWED_ARGUMENTS = new Map();
+for (const tool of TOOLS) {
+  if (!tool.update) continue;
+  const { cmd, args } = tool.update;
+  const patterns = ALLOWED_ARGUMENTS.get(cmd) || [];
+  patterns.push(args);
+  ALLOWED_ARGUMENTS.set(cmd, patterns);
+}
 
-// Check if running on Windows
 const isWindows = os.platform() === 'win32';
 
-// Basic command injection prevention
 function validateCommand(cmdString) {
-  if (!cmdString) return false;
-  
-  if (!isWindows) {
-    logger.warn(`Security Blocked: Non-Windows platform is not supported for command execution: ${cmdString}`);
-    return false;
-  }
-
-  // No shell piping or chaining allowed
-  if (/[&|;<>$`]/.test(cmdString)) {
-    logger.warn(`Security Blocked: Invalid characters in command: ${cmdString}`);
-    return false;
-  }
-
-  const parts = cmdString.split(' ').filter(p => p.trim() !== '');
-  const baseCmd = parts[0];
-  
-  if (!ALLOWED_COMMANDS.has(baseCmd)) {
-    logger.warn(`Security Blocked: Command '${baseCmd}' is not whitelisted.`);
-    return false;
-  }
-
-  return validateCommandParts(baseCmd, parts.slice(1));
+  if (typeof cmdString !== 'string' || !cmdString.trim() || !isWindows) return false;
+  // This compatibility parser accepts only the literal, known commands and arguments.
+  const parts = cmdString.trim().split(/\s+/);
+  return validateCommandParts(parts[0], parts.slice(1));
 }
 
 function validateCommandParts(cmd, args = []) {
-  if (!cmd) return false;
-
-  if (!isWindows) {
-    logger.warn(`Security Blocked: Non-Windows platform is not supported for command execution: ${cmd}`);
-    return false;
-  }
-
-  if (!ALLOWED_COMMANDS.has(cmd)) {
-    logger.warn(`Security Blocked: Command '${cmd}' is not whitelisted.`);
-    return false;
-  }
-
-  const allowedPatterns = ALLOWED_COMMANDS.get(cmd);
-  const argParts = (args || []).map(String);
-
-  // Check for shell injection characters in individual arguments
-  const shellInjectionRegex = /[&|;<>$`\r\n]/;
-  for (const arg of argParts) {
-    if (shellInjectionRegex.test(arg)) {
-      logger.warn(`Security Blocked: Argument contains forbidden characters: ${arg}`);
-      return false;
-    }
-  }
-
-  const matchesPattern = allowedPatterns.some((patternParts) => {
-    if (argParts.length < patternParts.length) return false;
-    for (let i = 0; i < patternParts.length; i++) {
-      if (argParts[i] !== patternParts[i]) return false;
-    }
-    return true;
-  });
-
-  if (!matchesPattern) {
-    logger.warn(`Security Blocked: Args not allowed for '${cmd}'. Args: ${argParts.join(' ')}`);
-    return false;
-  }
-
-  return true;
+  if (!isWindows || typeof cmd !== 'string' || !Array.isArray(args)) return false;
+  const allowed = ALLOWED_ARGUMENTS.get(cmd);
+  if (!allowed || !args.every(arg => typeof arg === 'string')) return false;
+  const valid = allowed.some(pattern => pattern.length === args.length && pattern.every((part, i) => part === args[i]));
+  if (!valid) logger.warn(`Security Blocked: Command or arguments are not explicitly allowed: ${cmd}`);
+  return valid;
 }
 
-// Function to handle the admin/UAC elevation check
-async function isRunningAsAdmin() {
-  return new Promise((resolve) => {
-    exec('net session', (err) => {
-      resolve(!err);
-    });
+function isRunningAsAdmin() {
+  return new Promise(resolve => {
+    if (!isWindows) return resolve(false);
+    execFile('net', ['session'], { windowsHide: true, timeout: 5000 }, err => resolve(!err));
   });
 }
 

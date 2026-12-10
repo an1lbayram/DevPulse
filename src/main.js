@@ -30,6 +30,11 @@ const createWindow = () => {
       devTools: process.env.NODE_ENV === 'development'
     },
   });
+  mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
+  mainWindow.webContents.on('will-navigate', (event, url) => {
+    const devUrl = process.env.NODE_ENV === 'development' ? MAIN_WINDOW_VITE_DEV_SERVER_URL : null;
+    if (url !== mainWindow.webContents.getURL() && (!devUrl || !url.startsWith(devUrl))) event.preventDefault();
+  });
 
   // and load the index.html of the app.
   if (MAIN_WINDOW_VITE_DEV_SERVER_URL) {
@@ -63,6 +68,22 @@ app.on('window-all-closed', () => {
 });
 
 function registerIpcHandlers() {
+  const isTrustedIpc = (event) => {
+    if (!mainWindow || mainWindow.isDestroyed() || event.sender !== mainWindow.webContents || event.senderFrame !== event.sender.mainFrame) return false;
+    const frameUrl = event.senderFrame?.url;
+    if (!frameUrl) return false;
+    try {
+      const parsed = new URL(frameUrl);
+      return parsed.href === mainWindow.webContents.getURL() && (parsed.protocol === 'file:' || (process.env.NODE_ENV === 'development' && parsed.origin === new URL(MAIN_WINDOW_VITE_DEV_SERVER_URL).origin));
+    } catch {
+      return false;
+    }
+  };
+  const requireTrustedIpc = (event) => {
+    if (isTrustedIpc(event)) return true;
+    logger.warn('Blocked IPC request from an untrusted renderer');
+    return false;
+  };
   const sendToRenderer = (channel, payload) => {
     try {
       if (mainWindow && !mainWindow.isDestroyed()) {
@@ -73,7 +94,8 @@ function registerIpcHandlers() {
     }
   };
 
-  ipcMain.handle(CHANNELS.SCAN_SYSTEM, async (_event) => {
+  ipcMain.handle(CHANNELS.SCAN_SYSTEM, async (event) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
     logger.info('IPC Event: Scan System requested');
     try {
       sendToRenderer(CHANNELS.SCAN_PROGRESS, 'Starting system scan...');
@@ -109,6 +131,8 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle(CHANNELS.UPDATE_TOOL, async (event, toolId) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
+    if (typeof toolId !== 'string' || !TOOLS.some(tool => tool.id === toolId && tool.update)) return { success: false, error: 'Tool not found or not updatable' };
     logger.info(`IPC Event: Update requested for ${toolId}`);
     try {
       await updateTool(toolId, (progressTxt) => {
@@ -124,6 +148,8 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle(CHANNELS.GET_TOOL_STATUS, async (event, toolId) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
+    if (typeof toolId !== 'string') return { success: false, error: 'Invalid tool id' };
     try {
       const tool = TOOLS.find(t => t.id === toolId);
       if (!tool) return { success: false, error: 'Tool not found' };
@@ -134,7 +160,8 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle(CHANNELS.UPDATE_ALL, async () => {
+  ipcMain.handle(CHANNELS.UPDATE_ALL, async (event) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
     try {
       const results = {};
       for (const tool of TOOLS) {
@@ -154,7 +181,8 @@ function registerIpcHandlers() {
     }
   });
 
-  ipcMain.handle(CHANNELS.GET_SETTINGS, async () => {
+  ipcMain.handle(CHANNELS.GET_SETTINGS, async (event) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
     try {
       const settings = settingsStore.get('settings', {});
       return { success: true, data: settings };
@@ -164,8 +192,12 @@ function registerIpcHandlers() {
   });
 
   ipcMain.handle(CHANNELS.SAVE_SETTINGS, async (event, settings) => {
+    if (!requireTrustedIpc(event)) return { success: false, error: 'Unauthorized' };
     try {
-      settingsStore.set('settings', settings || {});
+      if (!settings || typeof settings !== 'object' || Array.isArray(settings) || Object.getPrototypeOf(settings) !== Object.prototype) {
+        return { success: false, error: 'Invalid settings' };
+      }
+      settingsStore.set('settings', settings);
       return { success: true };
     } catch (err) {
       return { success: false, error: err.message };

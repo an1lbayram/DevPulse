@@ -13,7 +13,8 @@ describe('Unit: security.validateCommand / validateCommandParts (Windows platfor
   beforeEach(async () => {
     vi.resetModules();
     execMock = vi.fn();
-    vi.doMock('child_process', () => ({ exec: execMock }));
+    // security.js calls execFile(file, args, options, callback) - the callback is always the last argument.
+    vi.doMock('child_process', () => ({ execFile: (...args) => execMock(...args) }));
     vi.doMock('os', () => ({ default: { platform: () => 'win32' }, platform: () => 'win32' }));
     ({ validateCommand, validateCommandParts, isRunningAsAdmin } = await import('../../src/core/security.js'));
   });
@@ -48,8 +49,11 @@ describe('Unit: security.validateCommand / validateCommandParts (Windows platfor
 
     it('accepts a whitelisted command with an allowed argument pattern', () => {
       expect(validateCommand('npm install -g npm@latest')).toBe(true);
-      expect(validateCommand('winget upgrade Python.Python.3')).toBe(true);
-      expect(validateCommand('choco upgrade all -y')).toBe(true);
+      expect(validateCommand('winget upgrade Python.Python.3 --accept-source-agreements')).toBe(true);
+    });
+
+    it('rejects choco because it has no auto-update entry in config/tools.js (display-only command)', () => {
+      expect(validateCommand('choco upgrade all -y')).toBe(false);
     });
 
     it('rejects a whitelisted base command with a disallowed argument pattern', () => {
@@ -77,7 +81,10 @@ describe('Unit: security.validateCommand / validateCommandParts (Windows platfor
       expect(validateCommandParts('npm', ['install', '-g', 'npm@latest'])).toBe(true);
       expect(validateCommandParts('yarn', ['global', 'add', 'yarn@latest'])).toBe(true);
       expect(validateCommandParts('python', ['-m', 'pip', 'install', '--upgrade', 'pip'])).toBe(true);
-      expect(validateCommandParts('choco', ['install', 'nodejs'])).toBe(true);
+    });
+
+    it('rejects choco argument patterns (not auto-updatable per config/tools.js)', () => {
+      expect(validateCommandParts('choco', ['install', 'nodejs'])).toBe(false);
     });
 
     it('rejects arguments containing shell injection characters', () => {
@@ -105,12 +112,12 @@ describe('Unit: security.validateCommand / validateCommandParts (Windows platfor
 
   describe('isRunningAsAdmin', () => {
     it('resolves true when "net session" succeeds (no error)', async () => {
-      execMock.mockImplementation((cmd, cb) => cb(null, '', ''));
+      execMock.mockImplementation((file, args, options, cb) => cb(null, '', ''));
       await expect(isRunningAsAdmin()).resolves.toBe(true);
     });
 
     it('resolves false when "net session" errors (non-elevated process)', async () => {
-      execMock.mockImplementation((cmd, cb) => cb(new Error('Access is denied.')));
+      execMock.mockImplementation((file, args, options, cb) => cb(new Error('Access is denied.')));
       await expect(isRunningAsAdmin()).resolves.toBe(false);
     });
   });

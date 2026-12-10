@@ -3,10 +3,19 @@ import util from 'util';
 import logger from './logger.js';
 
 const execAsync = util.promisify(exec);
+const DETECTION_TIMEOUT_MS = 5_000;
 
 async function checkToolStatus(tool) {
   try {
-    const { stdout, stderr } = await execAsync(tool.detectCmd, { timeout: 5000 });
+    if (!tool || typeof tool.detectCmd !== 'string' || !(tool.versionRegex instanceof RegExp)) {
+      throw new TypeError('Invalid tool detection configuration');
+    }
+
+    const { stdout = '', stderr = '' } = await execAsync(tool.detectCmd, {
+      timeout: DETECTION_TIMEOUT_MS,
+      windowsHide: true,
+      maxBuffer: 1024 * 1024
+    });
     const output = (stdout + ' ' + stderr).trim();
     const match = output.match(tool.versionRegex);
     
@@ -19,7 +28,12 @@ async function checkToolStatus(tool) {
       return { installed: true, version: 'Unknown' };
     }
   } catch (error) {
-    logger.info(`${tool.id} not found or error executing: ${error.message}`);
+    const toolId = tool?.id || 'unknown tool';
+    if (error?.code === 'ETIMEDOUT' || error?.killed) {
+      logger.warn(`${toolId} detection timed out after ${DETECTION_TIMEOUT_MS}ms`);
+    } else {
+      logger.info(`${toolId} not found or error executing: ${error?.message || error}`);
+    }
     return { installed: false, version: null };
   }
 }

@@ -8,13 +8,13 @@ async function getLatestVersion(toolId) {
   if (!tool || !tool.latestVersionApi) return null;
 
   const cacheKey = `latest_version_${toolId}`;
-  const cached = cache.getCache(cacheKey);
-  if (cached) {
-    logger.info(`Using cached latest version for ${toolId}: ${cached}`);
-    return cached;
-  }
-
   try {
+    const cached = cache.getCache(cacheKey);
+    if (typeof cached === 'string' && cached.trim()) {
+      logger.info(`Using cached latest version for ${toolId}: ${cached}`);
+      return cached;
+    }
+
     logger.info(`Fetching latest version for ${toolId} from API...`);
     const options = {
       timeout: 10_000,
@@ -27,7 +27,8 @@ async function getLatestVersion(toolId) {
     }
     const response = await axios.get(tool.latestVersionApi, options);
     const data = response.data;
-    const latestVersion = tool.parseLatest(data);
+    const parsed = tool.parseLatest(data);
+    const latestVersion = typeof parsed === 'string' ? parsed.trim() : '';
     
     if (latestVersion) {
       cache.setCache(cacheKey, latestVersion);
@@ -41,14 +42,11 @@ async function getLatestVersion(toolId) {
 }
 
 async function getAllLatestVersions() {
-  const versions = {};
-  for (const tool of TOOLS) {
-    if (tool.latestVersionApi) {
-      versions[tool.id] = await getLatestVersion(tool.id);
-    } else {
-      versions[tool.id] = null;
-    }
-  }
+  const entries = await Promise.all(TOOLS.map(async (tool) => [
+    tool.id,
+    tool.latestVersionApi ? await getLatestVersion(tool.id) : null
+  ]));
+  const versions = Object.fromEntries(entries);
   return versions;
 }
 

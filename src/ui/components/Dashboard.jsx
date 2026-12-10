@@ -167,7 +167,7 @@ export default function Dashboard() {
     <div className="dashboard-container">
       <header className="header">
         <div className="brand-section">
-          <h1><Activity color="#6366f1" size={28} /> DevPulse</h1>
+          <h1><Activity color="#6366f1" size={28} aria-hidden="true" /> DevPulse</h1>
           <div className="author-tag">
             Created by{' '}
             <button 
@@ -208,7 +208,7 @@ export default function Dashboard() {
       </header>
 
       {/* Summary Statistics Cards */}
-      <div className="stats-grid">
+      <section className="stats-grid" aria-label="Summary statistics">
         <div className="stat-card">
           <div className="stat-icon" style={{ backgroundColor: 'rgba(99, 102, 241, 0.15)', color: '#6366f1' }}>
             <Wrench size={20} />
@@ -248,45 +248,49 @@ export default function Dashboard() {
             <span className="stat-label">Up to Date</span>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Controls & Filter Bar */}
-      <div className="controls-bar">
+      <section className="controls-bar" aria-label="Tool filters">
         <div className="search-box">
-          <Search size={16} className="search-icon" />
+          <Search size={16} className="search-icon" aria-hidden="true" />
           <input 
-            type="text" 
+            type="search"
             placeholder="Search tools..." 
+            aria-label="Search tools"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="search-input"
           />
         </div>
 
-        <div className="category-filters">
+        <div className="category-filters" role="group" aria-label="Filter tools by category">
           <button 
             className={`filter-tab ${selectedCategory === 'all' ? 'active' : ''}`}
+            aria-pressed={selectedCategory === 'all'}
             onClick={() => setSelectedCategory('all')}
           >
             All Tools
           </button>
           <button 
             className={`filter-tab ${selectedCategory === 'language' ? 'active' : ''}`}
+            aria-pressed={selectedCategory === 'language'}
             onClick={() => setSelectedCategory('language')}
           >
             Languages
           </button>
           <button 
             className={`filter-tab ${selectedCategory === 'package_manager' ? 'active' : ''}`}
+            aria-pressed={selectedCategory === 'package_manager'}
             onClick={() => setSelectedCategory('package_manager')}
           >
             Package Managers
           </button>
         </div>
-      </div>
+      </section>
 
       {/* Tools Cards Grid */}
-      <div className="tools-grid">
+      <section className="tools-grid" aria-label="Developer tools">
         {toolsData ? (
           filteredToolIds.length > 0 ? (
             filteredToolIds.map(toolId => (
@@ -299,17 +303,17 @@ export default function Dashboard() {
               />
             ))
           ) : (
-            <div className="empty-state">
+            <div className="empty-state" role="status">
               No matching tools found for "{searchQuery}".
             </div>
           )
         ) : (
-          <div className="loading-state">
+          <div className="loading-state" role="status" aria-live="polite">
             <RefreshCw size={24} className="spinning" />
             <span>Scanning system environment...</span>
           </div>
         )}
-      </div>
+      </section>
 
       <LogPanel logs={logs} onClearLogs={handleClearLogs} />
     </div>

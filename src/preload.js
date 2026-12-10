@@ -5,18 +5,24 @@ import CHANNELS from './utils/ipcChannels.js';
 
 contextBridge.exposeInMainWorld('devpulse', {
   scanSystem: () => ipcRenderer.invoke(CHANNELS.SCAN_SYSTEM),
-  getToolStatus: () => ipcRenderer.invoke(CHANNELS.GET_TOOL_STATUS),
+  getToolStatus: (toolId) => typeof toolId === 'string' ? ipcRenderer.invoke(CHANNELS.GET_TOOL_STATUS, toolId) : Promise.resolve({ success: false, error: 'Invalid tool id' }),
   updateTool: (toolId) => ipcRenderer.invoke(CHANNELS.UPDATE_TOOL, toolId),
   updateAll: () => ipcRenderer.invoke(CHANNELS.UPDATE_ALL),
   
   onScanProgress: (callback) => {
-    ipcRenderer.on(CHANNELS.SCAN_PROGRESS, (event, value) => callback(value));
+    if (typeof callback !== 'function') return;
+    const listener = (_event, value) => callback(value);
+    ipcRenderer.on(CHANNELS.SCAN_PROGRESS, listener);
   },
   onUpdateProgress: (callback) => {
-    ipcRenderer.on(CHANNELS.UPDATE_PROGRESS, (event, data) => callback(data));
+    if (typeof callback !== 'function') return;
+    const listener = (_event, data) => callback(data);
+    ipcRenderer.on(CHANNELS.UPDATE_PROGRESS, listener);
   },
   onLogMessage: (callback) => {
-    ipcRenderer.on(CHANNELS.LOG_MESSAGE, (event, message) => callback(message));
+    if (typeof callback !== 'function') return;
+    const listener = (_event, message) => callback(message);
+    ipcRenderer.on(CHANNELS.LOG_MESSAGE, listener);
   },
   
   // Settings
@@ -25,16 +31,17 @@ contextBridge.exposeInMainWorld('devpulse', {
   
   // Open external links in default browser
   openExternal: async (url) => {
-    const safeUrl = typeof url === 'string' ? url.trim() : '';
-    if (!safeUrl || !(safeUrl.startsWith('https://') || safeUrl.startsWith('http://'))) {
+    let parsed;
+    try { parsed = new URL(url); } catch { throw new Error('Invalid URL'); }
+    if (!['https:', 'http:'].includes(parsed.protocol) || parsed.username || parsed.password) {
       throw new Error('Invalid URL');
     }
-    return await shell.openExternal(safeUrl);
+    return shell.openExternal(parsed.href);
   },
   
   // Copy text to clipboard
   copyToClipboard: (text) => {
-    clipboard.writeText(text);
+    if (typeof text === 'string') clipboard.writeText(text);
   },
   
   // Cleanup listeners

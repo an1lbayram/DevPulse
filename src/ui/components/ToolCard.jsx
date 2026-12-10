@@ -13,17 +13,17 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
 
   if (!data) {
     return (
-      <div className="tool-card skeleton">
+      <article className="tool-card skeleton">
         <div className="card-header">
           <div className="tool-title">
-             <span className="tool-icon">{icon}</span>
-             <span className="tool-name">{name}</span>
+             <span className="tool-icon" aria-hidden="true">{icon}</span>
+             <h2 className="tool-name">{name}</h2>
           </div>
         </div>
         <div className="version-info" style={{ alignItems: 'center', justifyContent: 'center' }}>
           Loading status...
         </div>
-      </div>
+      </article>
     );
   }
 
@@ -108,12 +108,12 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
   const categoryLabel = category === 'language' ? 'Language' : 'Package Manager';
 
   return (
-    <div className={`tool-card ${status}`}>
+    <article className={`tool-card ${status}`}>
       <div className="card-header">
         <div className="tool-title">
-          <span className="tool-icon">{icon}</span>
+          <span className="tool-icon" aria-hidden="true">{icon}</span>
           <div className="tool-header-text">
-            <span className="tool-name">{name}</span>
+            <h2 className="tool-name">{name}</h2>
             <span className="tool-category">{categoryLabel}</span>
           </div>
         </div>
@@ -140,7 +140,7 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
           </div>
           <div className="admin-cmd-row">
             <code className="admin-cmd-code">{adminCmd}</code>
-            <button className="copy-btn" onClick={handleCopy} title="Copy Command">
+            <button className="copy-btn" type="button" onClick={handleCopy} title="Copy Command" aria-label="Copy administrator command">
               {copied ? <Check size={13} color="#10b981" /> : <Copy size={13} />}
             </button>
           </div>
@@ -150,12 +150,12 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
       {/* Manual update link */}
       {isManual && installed && !adminCmd && manualUpdateUrl && (
         <div className="manual-update-info">
-          <AlertCircle size={14} />
+          <AlertCircle size={14} aria-hidden="true" />
           <span>
             Auto-update unavailable.{' '}
-            <span className="manual-update-link" onClick={handleOpenUrl}>
-              Official Site <ExternalLink size={11} style={{ display: 'inline', verticalAlign: 'middle' }} />
-            </span>
+            <button type="button" className="manual-update-link" onClick={handleOpenUrl}>
+              Official Site <ExternalLink size={11} aria-hidden="true" style={{ display: 'inline', verticalAlign: 'middle' }} />
+            </button>
           </span>
         </div>
       )}
@@ -169,6 +169,8 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
           <button
             className={btnClass}
             disabled={isDisabled}
+            type="button"
+            title={tooltipText || undefined}
             onClick={() => !isDisabled ? onUpdate(toolId) : null}
           >
             {isUpdating ? <RefreshCw className="spinning" size={16} /> : <Download size={16} />}
@@ -180,7 +182,7 @@ export default function ToolCard({ toolId, data, isUpdating, onUpdate }) {
           )}
         </div>
       </div>
-    </div>
+    </article>
   );
 }
 
