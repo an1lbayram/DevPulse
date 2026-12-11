@@ -40,10 +40,6 @@
   padding: 0;
 }
 
-button, input {
-  font: inherit;
-}
-
 .action-btn:focus-visible,
 .author-link:focus-visible,
 .filter-tab:focus-visible,
