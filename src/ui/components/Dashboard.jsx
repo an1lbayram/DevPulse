@@ -7,6 +7,7 @@ import { TOOLS } from '../../config/tools';
 import compareVersions from 'semver/functions/compare';
 import valid from 'semver/functions/valid';
 import coerce from 'semver/functions/coerce';
+import CreditLink from './CreditLink.jsx';
 
 export default function Dashboard() {
   const [toolsData, setToolsData] = useState(null);
@@ -163,27 +164,16 @@ export default function Dashboard() {
     });
   }, [toolsData, searchQuery, selectedCategory]);
 
+  const openCredit = typeof window !== 'undefined' && window.devpulse?.openExternal
+    ? (url) => window.devpulse.openExternal(url).catch(() => window.open(url, '_blank', 'noopener,noreferrer'))
+    : undefined;
+
   return (
     <div className="dashboard-container">
       <header className="header">
         <div className="brand-section">
           <h1><Activity color="#6366f1" size={28} aria-hidden="true" /> DevPulse</h1>
-          <div className="author-tag">
-            Created by{' '}
-            <button 
-              onClick={() => {
-                const url = 'https://an1lbayram-github-io.vercel.app/';
-                if (window.devpulse?.openExternal) {
-                  window.devpulse.openExternal(url).catch(() => window.open(url, '_blank', 'noopener,noreferrer'));
-                } else {
-                  window.open(url, '_blank', 'noopener,noreferrer');
-                }
-              }}
-              className="author-link"
-            >
-              &lt;/&gt; an1lbayram
-            </button>
-          </div>
+          <CreditLink placement="header" onOpen={openCredit} />
         </div>
 
         <div className="action-buttons">
@@ -316,6 +306,10 @@ export default function Dashboard() {
       </section>
 
       <LogPanel logs={logs} onClearLogs={handleClearLogs} />
+
+      <footer className="app-footer">
+        <CreditLink placement="footer" live onOpen={openCredit} />
+      </footer>
     </div>
   );
 }
